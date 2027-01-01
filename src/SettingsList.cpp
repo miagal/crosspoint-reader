@@ -260,6 +260,9 @@ constexpr SettingDef SETTINGS_TABLE[] = {
     built(buildLongPressMenuSetting),
     built(buildDoublePowerButtonSetting, DOUBLE_CLICK_ONLY),
     built(buildShortPowerButtonSetting),
+#if FREEINK_DEVICE_PICCO
+    toggle(StrId::STR_TAP_TO_UNLOCK, &S::tapToUnlock, "tapToUnlock", StrId::STR_CAT_CONTROLS),
+#endif
     // Always persisted; isHiddenOnDevice() hides it when the IMU probe fails.
     choice(StrId::STR_TILT_PAGE_TURN, &S::tiltPageTurn,
            LABELS<StrId::STR_STATE_OFF, StrId::STR_NORMAL, StrId::STR_INVERTED>, "tiltPageTurn",

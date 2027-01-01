@@ -358,6 +358,8 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - "Refresh" - A short press triggers a manual full-screen refresh, useful for clearing ghosting
   - "Confirm" / "Back" - On devices where the power button is separate from Confirm, a click acts as that front button; holding still sleeps. See the [Controls guide](docs/controls.md).
 
+- **Tap to unlock** (BOOX Picco): Prevents accidental wake-ups. Only shown while **Short click** is set to "Sleep". After you press the power button, the frontlight turns on; tap the lower half of the screen (held upright) 4 times within 3 seconds. Extra taps are ignored until the first screen is shown and you pause for half a second. Without the 4 taps the device goes back to sleep. Pressing the power button again also puts it back to sleep. Not used while USB is connected. This is not a security lock. Options are "ON" or "OFF" (default).
+
 #### 3.6.4 System
 
 **About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**

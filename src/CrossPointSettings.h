@@ -288,6 +288,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Power double click (see hasPowerDoubleClick()); Ignore disables the
   // single-click delay.
   uint8_t doublePwrBtn = defaultDoublePwrBtn();
+  // Ask for taps after a power-button wake (Picco). Applies only while the short click sleeps.
+  uint8_t tapToUnlock = 0;
+  bool tapToUnlockActive() const { return tapToUnlock != 0 && shortPwrBtn == SLEEP; }
   uint8_t homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Home);
   uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
   uint8_t homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::ReaderMenu);

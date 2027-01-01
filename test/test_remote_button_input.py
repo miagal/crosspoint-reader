@@ -488,7 +488,7 @@ main_source = (ROOT / "src/main.cpp").read_text()
 # Rejected wakes must return to sleep before any frontlight restoration.
 wake_validation = main_source.index("  switch (wakeupReason) {")
 wake_validation_end = main_source.index("\n  }\n", wake_validation) + len("\n  }\n")
-frontlight_init = main_source.index("  Frontlight.begin(")
+frontlight_init = main_source.index("  Frontlight.begin(", main_source.index("void setup() {"))
 assert wake_validation_end < frontlight_init < main_source.index("  handleSlideSwitch();", wake_validation_end)
 release_guard = main_source.split("  if (mappedInputManager.wasPowerReleaseConsumed()) {", 1)[1].split(
     "  const bool powerDoubleClickEnabled =", 1)[0]

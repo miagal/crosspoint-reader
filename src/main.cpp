@@ -69,6 +69,7 @@
 #include "util/PluginEvents.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SlideSwitch.h"
+#include "util/TapUnlock.h"
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
 
@@ -776,6 +777,34 @@ void setupDisplayAndFonts(bool seamless = false) {
   LOG_DBG("MAIN", "Fonts setup");
 }
 
+#if FREEINK_DEVICE_PICCO
+static TouchSettle touchSettle;
+
+// Waits for the unlock taps after a power-button wake. The light marks the time
+// to tap; the sleep screen stays on the panel. Returns false to go back to sleep.
+static bool waitForTapUnlock() {
+  constexpr uint8_t MIN_SIGNAL_BRIGHTNESS = 10;
+  Frontlight.begin(std::max(SETTINGS.frontlightBrightness, MIN_SIGNAL_BRIGHTNESS), SETTINGS.frontlightWarmth, true);
+
+  TapUnlock unlock(millis());
+  auto state = TapUnlock::State::Waiting;
+  while (state == TapUnlock::State::Waiting) {
+    gpio.update();
+    // A press edge needs a release first, so the press that woke the device does not count.
+    if (gpio.wasPressed(HalGPIO::BTN_POWER)) break;
+    // The panel's native x axis runs from top to bottom in portrait.
+    float screenY = 0.0f;
+    float panelY = 0.0f;
+    const bool tapped = gpio.wasTouchTap(screenY, panelY);
+    state = unlock.update(millis(), tapped, screenY, gpio.lastTouchHeldMs());
+    delay(5);
+  }
+  if (state == TapUnlock::State::Unlocked) return true;
+  Frontlight.setOn(false);
+  return false;
+}
+#endif
+
 void setup() {
   BoardConfig::holdPowerRails();
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
@@ -929,6 +958,9 @@ void setup() {
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
 
+#if FREEINK_DEVICE_PICCO
+  bool tapUnlocked = false;
+#endif
   switch (wakeupReason) {
     case HalGPIO::WakeupReason::PowerButton:
       // With Short Power Button Press = Sleep, a single click wakes on any
@@ -940,6 +972,18 @@ void setup() {
         Storage.prepareForDeepSleep();
         powerManager.startDeepSleep(gpio);
       }
+#if FREEINK_DEVICE_PICCO
+      // Without working touch the taps could never arrive. On USB power the
+      // device must stay awake for flashing.
+      if (SETTINGS.tapToUnlockActive() && gpio.hasTouch() && !gpio.isUsbConnected()) {
+        if (!waitForTapUnlock()) {
+          LOG_DBG("MAIN", "Not unlocked, sleeping");
+          Storage.prepareForDeepSleep();
+          powerManager.startDeepSleep(gpio);
+        }
+        tapUnlocked = true;
+      }
+#endif
       break;
     case HalGPIO::WakeupReason::AfterUSBPower:
       // Most devices return to sleep after a USB-powered cold boot.
@@ -1125,6 +1169,9 @@ void setup() {
 
   mappedInputManager.beginPowerInput(!isSilentReboot || suppressRestartPower, mappedInputManager.isPowerHeld());
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
+#if FREEINK_DEVICE_PICCO
+  if (tapUnlocked) touchSettle.start(millis());
+#endif
 }
 
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
@@ -1160,6 +1207,9 @@ void loop() {
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
+#if FREEINK_DEVICE_PICCO
+  if (touchSettle.update(millis(), gpio.wasTouchActivity() || RenderLock::peek())) gpio.suppressTouchContact();
+#endif
 
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
   // before anything else.
