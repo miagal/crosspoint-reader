@@ -323,6 +323,11 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     case StrId::STR_TOUCH_READER_CONTROLS:
       return slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS);
 #endif
+#if FREEINK_DEVICE_PICCO
+    // With any other short click action, waking already needs a long press.
+    case StrId::STR_TAP_TO_UNLOCK:
+      return SETTINGS.shortPwrBtn != CrossPointSettings::SLEEP;
+#endif
     // Tilt page turn needs an IMU with a gyroscope. A failed probe on one boot
     // must not drop the saved value.
     case StrId::STR_TILT_PAGE_TURN:
