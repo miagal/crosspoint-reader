@@ -50,3 +50,35 @@ TEST(TapUnlock, HandlesClockWrap) {
   tapUntilOneLeft(unlock, start);
   EXPECT_EQ(unlock.update(start + 1000, true, LOWER, SHORT_TAP), State::Unlocked);
 }
+
+TEST(TouchSettle, StaysInactiveUntilStarted) {
+  TouchSettle settle;
+  EXPECT_FALSE(settle.update(0, true));
+}
+
+TEST(TouchSettle, EndsOnlyAfterAFullQuietPeriod) {
+  TouchSettle settle;
+  settle.start(0);
+  uint32_t now = 0;
+  for (; now < 400; now += 10) ASSERT_TRUE(settle.update(now, false));
+  ASSERT_TRUE(settle.update(now, true));  // a late tap restarts the quiet period
+  const uint32_t lastTap = now;
+  for (now += 10; now < lastTap + TouchSettle::QUIET_MS; now += 10) ASSERT_TRUE(settle.update(now, false));
+  EXPECT_FALSE(settle.update(now, false));
+  EXPECT_FALSE(settle.update(now + 10, true));
+}
+
+TEST(TouchSettle, DoesNotCountABlockedLoopAsQuiet) {
+  TouchSettle settle;
+  settle.start(0);
+  EXPECT_TRUE(settle.update(0, false));
+  EXPECT_TRUE(settle.update(TouchSettle::QUIET_MS * 2, false));
+}
+
+TEST(TouchSettle, EndsAtTheLimitWhenNeverQuiet) {
+  const uint32_t start = UINT32_MAX - 100;
+  TouchSettle settle;
+  settle.start(start);
+  EXPECT_TRUE(settle.update(start + TouchSettle::LIMIT_MS - 1, true));
+  EXPECT_FALSE(settle.update(start + TouchSettle::LIMIT_MS, true));
+}

@@ -778,6 +778,8 @@ void setupDisplayAndFonts(bool seamless = false) {
 }
 
 #if FREEINK_DEVICE_PICCO
+static TouchSettle touchSettle;
+
 // Waits for the unlock taps after a power-button wake. The light marks the time
 // to tap; the sleep screen stays on the panel. Returns false to go back to sleep.
 static bool waitForTapUnlock() {
@@ -956,6 +958,9 @@ void setup() {
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
 
+#if FREEINK_DEVICE_PICCO
+  bool tapUnlocked = false;
+#endif
   switch (wakeupReason) {
     case HalGPIO::WakeupReason::PowerButton:
       // With Short Power Button Press = Sleep, a single click wakes on any
@@ -970,10 +975,13 @@ void setup() {
 #if FREEINK_DEVICE_PICCO
       // Without working touch the taps could never arrive. On USB power the
       // device must stay awake for flashing.
-      if (SETTINGS.tapToUnlockActive() && gpio.hasTouch() && !gpio.isUsbConnected() && !waitForTapUnlock()) {
-        LOG_DBG("MAIN", "Not unlocked, sleeping");
-        Storage.prepareForDeepSleep();
-        powerManager.startDeepSleep(gpio);
+      if (SETTINGS.tapToUnlockActive() && gpio.hasTouch() && !gpio.isUsbConnected()) {
+        if (!waitForTapUnlock()) {
+          LOG_DBG("MAIN", "Not unlocked, sleeping");
+          Storage.prepareForDeepSleep();
+          powerManager.startDeepSleep(gpio);
+        }
+        tapUnlocked = true;
       }
 #endif
       break;
@@ -1161,6 +1169,9 @@ void setup() {
 
   mappedInputManager.beginPowerInput(!isSilentReboot || suppressRestartPower, mappedInputManager.isPowerHeld());
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
+#if FREEINK_DEVICE_PICCO
+  if (tapUnlocked) touchSettle.start(millis());
+#endif
 }
 
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
@@ -1196,6 +1207,9 @@ void loop() {
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
+#if FREEINK_DEVICE_PICCO
+  if (touchSettle.update(millis(), gpio.wasTouchActivity() || RenderLock::peek())) gpio.suppressTouchContact();
+#endif
 
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
   // before anything else.
